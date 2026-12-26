@@ -25,7 +25,7 @@ the [`VERSION`](VERSION) file.
 ```bash
 ./scripts/doctor.sh   # check your machine (disk, RAM, tools)
 make icons            # render PNG/ICO/ICNS icons from the SVG logo
-make init             # fetch brave-browser + brave-core + Chromium (pinned)
+make init             # fetch brave-core + Chromium (pinned)
 make brand            # apply Sunshine branding onto brave-core
 make build            # compile (Release)
 ./scripts/package_linux.sh   # build .deb + portable tarball (Linux)

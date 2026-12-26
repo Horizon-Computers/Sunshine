@@ -13,17 +13,17 @@ icons: ## Génère les PNG/ICO/ICNS depuis le SVG
 customize: ## Génère la personnalisation depuis customize/sunshine.toml
 	python3 scripts/customize.py
 
-init: ## Télécharge brave-browser + brave-core + Chromium (long, ~70 Go)
+init: ## Télécharge brave-core + Chromium (long, ~70 Go)
 	./scripts/init.sh
 
 brand: ## Applique le branding Sunshine sur brave-core
 	python3 scripts/apply_branding.py $(BRAVE_CORE)
 
 build: ## Compile le navigateur en Release
-	cd build/brave-browser && npm run build Release
+	cd "$(BRAVE_CORE)" && npm run build Release
 
 dist: ## Crée les paquets d'installation (upstream create_dist)
-	cd build/brave-browser && npm run create_dist Release
+	cd "$(BRAVE_CORE)" && npm run create_dist Release
 
 package: ## Construit le .deb et l'archive portable Linux depuis out/Release
 	./scripts/package_linux.sh

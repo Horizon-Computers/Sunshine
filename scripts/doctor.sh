@@ -19,13 +19,10 @@ for tool in git python3 npm node curl; do
   fi
 done
 
-if command -v node >/dev/null; then
-  NODE_MAJOR="$(node --version | sed -E 's/^v([0-9]+).*/\1/')"
-  if [[ "${NODE_MAJOR}" -ge 20 ]]; then
-    pass "Node.js $(node --version) (>= 20 requis)"
-  else
-    fail "Node.js $(node --version) trop ancien (>= 20 requis)"
-  fi
+if bash "$(dirname "${BASH_SOURCE[0]}")/check_toolchain.sh"; then
+  pass "versions Node.js et npm compatibles"
+else
+  fail "versions Node.js/npm incompatibles avec brave-core"
 fi
 
 echo "Outils d'icônes (au moins un requis pour generate_icons.sh) :"
