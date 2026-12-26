@@ -7,7 +7,7 @@ d'un build terminé (`make build` sur la machine de la plateforme cible).
 
 ```bash
 make package    # dist/sunshine-browser_<version>_<arch>.deb + .tar.gz portable
-make apt-repo   # dépôt APT dans apt/ à partir des .deb de dist/
+SUNSHINE_GPG_KEY='VOTRE_EMPREINTE' make apt-repo  # dépôt APT signé dans apt/
 ```
 
 ### Dépôt APT (mises à jour automatiques)
@@ -15,28 +15,41 @@ make apt-repo   # dépôt APT dans apt/ à partir des .deb de dist/
 `make apt-repo` génère un dépôt APT statique complet (`pool/`, `dists/`,
 index `Packages`, fichier `Release` avec sommes SHA-256). Publié tel quel sur
 n'importe quel hébergement statique — GitHub Pages par exemple — il donne aux
-utilisateurs des mises à jour via `apt upgrade`, comme Brave :
+utilisateurs des mises à jour via `apt upgrade`, comme Brave. La signature
+est obligatoire : créer une clé GPG dédiée et exporter `SUNSHINE_GPG_KEY`
+avec son empreinte avant `make apt-repo`. Le script produit `Release.gpg`,
+`InRelease` et la clé publique `apt/sunshine-archive-keyring.asc`.
+
+Côté utilisateur, ne pas installer depuis un dépôt non signé. Télécharger
+la clé publique et comparer **son empreinte complète** à celle publiée par
+Horizon via un autre canal de confiance avant de l'installer. En l'absence
+d'une empreinte vérifiable, ne pas ajouter le dépôt :
 
 ```bash
-# Côté utilisateur :
-echo "deb [trusted=yes] https://horizon-computers.github.io/Sunshine/apt stable main" \
+curl -fsSLo sunshine-archive-keyring.asc https://horizon-computers.github.io/Sunshine/apt/sunshine-archive-keyring.asc
+gpg --show-keys --with-fingerprint sunshine-archive-keyring.asc
+# Continuer seulement si l'empreinte correspond exactement à celle d'Horizon.
+sudo install -D -m 0644 sunshine-archive-keyring.asc /etc/apt/keyrings/sunshine.asc
+echo "deb [signed-by=/etc/apt/keyrings/sunshine.asc] https://horizon-computers.github.io/Sunshine/apt stable main" \
   | sudo tee /etc/apt/sources.list.d/sunshine.list
 sudo apt update && sudo apt install sunshine-browser
 ```
 
-**Signature (recommandé en production)** : créer une clé GPG dédiée puis
-exporter `SUNSHINE_GPG_KEY=<id>` avant `make apt-repo`. Le script produit
-alors `Release.gpg`, `InRelease` et la clé publique
-`apt/sunshine-archive-keyring.asc` ; les utilisateurs remplacent
-`[trusted=yes]` par `[signed-by=/usr/share/keyrings/sunshine.asc]`.
+Les utilisateurs d'une ancienne configuration doivent la remplacer par cette
+entrée `signed-by`, sans conserver une exception de confiance non signée.
 
 **Publication automatique** : le workflow Pages
 (`.github/workflows/pages.yml`) reconstruit le site à chaque release
 publiée ; s'il trouve des `.deb` attachés à la dernière release, il génère le
-dépôt APT et le publie sous `…/Sunshine/apt`. Il suffit donc d'attacher le
-`.deb` à la release GitHub — les utilisateurs voient la mise à jour au
-prochain `apt update`. (Pour signer, exécuter `make apt-repo` localement avec
-`SUNSHINE_GPG_KEY` et publier manuellement.)
+dépôt APT signé et le publie sous `…/Sunshine/apt` si la signature est
+configurée. Dans l'environnement GitHub Actions `github-pages`, renseigner :
+
+- la variable `SUNSHINE_GPG_KEY` : empreinte de la clé dédiée ;
+- le secret `SUNSHINE_GPG_PRIVATE_KEY` : clé secrète ASCII exportée depuis GPG ;
+- le secret `SUNSHINE_GPG_PASSPHRASE` si la clé est protégée.
+
+Ne jamais committer ou publier la clé secrète. Sans configuration de signature,
+le workflow publie uniquement le site : aucun index APT non signé n'est publié.
 
 ## Windows
 
