@@ -37,11 +37,23 @@ jobs:
       - name: Intégrer le dépôt APT (si des .deb sont publiés en release)
         env:
           GH_TOKEN: ${{ github.token }}
+          SUNSHINE_GPG_KEY: ${{ vars.SUNSHINE_GPG_KEY }}
+          SUNSHINE_GPG_PRIVATE_KEY: ${{ secrets.SUNSHINE_GPG_PRIVATE_KEY }}
+          SUNSHINE_GPG_PASSPHRASE: ${{ secrets.SUNSHINE_GPG_PASSPHRASE }}
         run: |
           mkdir -p /tmp/debs
           gh release download --pattern '*.deb' --dir /tmp/debs \
             --repo "${GITHUB_REPOSITORY}" 2>/dev/null \
             || { echo "Aucun .deb dans la dernière release : site sans dépôt APT"; exit 0; }
+          if [ -z "${SUNSHINE_GPG_KEY}" ] || [ -z "${SUNSHINE_GPG_PRIVATE_KEY}" ]; then
+            echo "::warning::Signature APT non configurée : aucun dépôt APT ne sera publié."
+            exit 0
+          fi
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$SUNSHINE_GPG_PRIVATE_KEY" | gpg --batch --import
+          unset SUNSHINE_GPG_PRIVATE_KEY
           ./scripts/make_apt_repo.sh /tmp/debs
           cp -r apt site/apt
           echo "Dépôt APT intégré au site (apt/)"

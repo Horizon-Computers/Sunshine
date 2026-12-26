@@ -6,15 +6,12 @@
 # Usage :
 #   ./scripts/make_apt_repo.sh [dossier/contenant/les/deb]   # défaut : dist/
 #
-# Signature (recommandée) : exporter SUNSHINE_GPG_KEY=<id de clé> pour
+# Signature obligatoire : exporter SUNSHINE_GPG_KEY=<empreinte de clé> pour
 # produire Release.gpg + InRelease et publier la clé publique.
-# Sans clé, le dépôt s'utilise avec [trusted=yes].
+# Pour une clé protégée dans une CI, SUNSHINE_GPG_PASSPHRASE est facultatif.
 #
-# Côté utilisateur :
-#   echo "deb [trusted=yes] https://horizon-computers.github.io/Sunshine/apt stable main" \
-#     | sudo tee /etc/apt/sources.list.d/sunshine.list
-#   sudo apt update && sudo apt install sunshine-browser
-# Les mises à jour arrivent ensuite via apt upgrade, comme pour Brave.
+# Côté utilisateur : vérifier l'empreinte de la clé, puis utiliser signed-by
+# (voir docs/DISTRIBUTION.md). Les mises à jour arrivent via apt upgrade.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,6 +20,16 @@ REPO="${ROOT}/apt"
 DIST_NAME="stable"
 COMPONENT="main"
 ARCH="amd64"
+
+# Refuser de modifier/générer un dépôt non authentifié.
+if [[ -z "${SUNSHINE_GPG_KEY:-}" ]]; then
+  echo "Erreur : SUNSHINE_GPG_KEY est obligatoire pour signer le dépôt APT." >&2
+  exit 1
+fi
+if ! gpg --batch --list-secret-keys "${SUNSHINE_GPG_KEY}" >/dev/null 2>&1; then
+  echo "Erreur : clé de signature GPG indisponible." >&2
+  exit 1
+fi
 
 shopt -s nullglob
 DEBS=("${DEB_SRC}"/*.deb)
@@ -68,15 +75,20 @@ EOF
   done)
 } >> "${RELEASE}"
 
-if [[ -n "${SUNSHINE_GPG_KEY:-}" ]]; then
-  echo "==> Signature GPG (clé ${SUNSHINE_GPG_KEY})…"
-  gpg --batch --yes -u "${SUNSHINE_GPG_KEY}" -abs -o "${RELEASE}.gpg" "${RELEASE}"
-  gpg --batch --yes -u "${SUNSHINE_GPG_KEY}" --clearsign -o \
-    "${REPO}/dists/${DIST_NAME}/InRelease" "${RELEASE}"
-  gpg --export --armor "${SUNSHINE_GPG_KEY}" > "${REPO}/sunshine-archive-keyring.asc"
-  echo "==> Clé publique : apt/sunshine-archive-keyring.asc"
-else
-  echo "/!\\ SUNSHINE_GPG_KEY non défini : dépôt non signé (usage avec [trusted=yes])"
-fi
+sign_release() {
+  if [[ -v SUNSHINE_GPG_PASSPHRASE ]]; then
+    # La phrase secrète ne transite ni par les arguments du processus ni par les logs.
+    printf '%s\n' "${SUNSHINE_GPG_PASSPHRASE}" | gpg --batch --yes \
+      --pinentry-mode loopback --passphrase-fd 0 -u "${SUNSHINE_GPG_KEY}" "$@"
+  else
+    gpg --batch --yes -u "${SUNSHINE_GPG_KEY}" "$@"
+  fi
+}
+
+echo "==> Signature GPG (clé ${SUNSHINE_GPG_KEY})…"
+sign_release -abs -o "${RELEASE}.gpg" "${RELEASE}"
+sign_release --clearsign -o "${REPO}/dists/${DIST_NAME}/InRelease" "${RELEASE}"
+gpg --export --armor "${SUNSHINE_GPG_KEY}" > "${REPO}/sunshine-archive-keyring.asc"
+echo "==> Clé publique : apt/sunshine-archive-keyring.asc"
 
 echo "==> Dépôt APT prêt dans ${REPO}/"
