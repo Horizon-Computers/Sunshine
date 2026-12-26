@@ -21,10 +21,11 @@ Identiques à Brave, par plateforme :
 - **Windows** : Visual Studio 2022, SDK Windows — [guide Brave](https://github.com/brave/brave-browser/wiki/Windows-Development-Environment)
 - **macOS** : Xcode — [guide Brave](https://github.com/brave/brave-browser/wiki/macOS-Development-Environment)
 
-Dans tous les cas : Node.js ≥ 24.11.1 et < 25, npm ≥ 11.6.2, Python 3, git
-(versions déclarées par Brave Core v1.91.171). `scripts/init.sh` vérifie les
-outils avant tout téléchargement. Lors d'une mise à jour de la version Brave,
-vérifier les nouvelles contraintes `engines` de son `package.json`.
+Dans tous les cas : Node.js ≥ 26.13.1 et < 27, pnpm ≥ 11.28.11, Python 3, git
+(versions déclarées par Brave Core v1.101.68). `scripts/init.sh` vérifie les
+outils avant tout téléchargement. Lors d'une mise à jour Brave, synchroniser
+les deux versions Brave et Chromium dans `VERSION` et vérifier `devEngines`
+du manifeste amont ; adapter les contrôles si les exigences changent.
 Pour les icônes : `librsvg2-bin` (ou Inkscape / ImageMagick).
 
 ## Étapes
@@ -42,21 +43,21 @@ python3 scripts/apply_branding.py build/brave-browser/src/brave
 
 # 4. Compiler en Release
 cd build/brave-browser/src/brave
-npm run build Release
+pnpm run build Release
 
 # 5. (Optionnel) créer les paquets d'installation
-npm run create_dist Release
+pnpm run create_dist Release
 ```
 
-Le binaire de développement se lance avec `npm start Release` depuis
+Le binaire de développement se lance avec `pnpm start Release` depuis
 `build/brave-browser/src/brave`. Les cibles `make` équivalentes : `make icons init brand
 build dist` (voir `make help`).
 
 Le nom du dossier parent `build/brave-browser` est conservé pour les scripts
 de packaging : Chromium est toujours dans `build/brave-browser/src` et ses
 binaires dans `build/brave-browser/src/out/Release`. Le dépôt `brave-browser`
-lui-même ne contient plus les scripts npm de compilation ; toutes les commandes
-npm s'exécutent depuis `src/brave`.
+lui-même ne contient plus les scripts de compilation ; toutes les commandes
+pnpm s'exécutent depuis `src/brave`.
 
 ## Packaging
 

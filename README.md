@@ -19,8 +19,8 @@ build et n'est **pas** versionné ici.
 | | Version |
 |---|---|
 | Sunshine | `1.0.0` |
-| Brave (amont) | `1.91.171` |
-| Chromium | `149.0.7827.103` |
+| Brave (amont) | `1.101.68` |
+| Chromium | `159.0.8154.113` |
 
 Les versions épinglées vivent dans le fichier [`VERSION`](VERSION).
 
@@ -68,7 +68,7 @@ python3 scripts/apply_branding.py build/brave-browser/src/brave
 
 # 3. Compile
 cd build/brave-browser/src/brave
-npm run build Release
+pnpm run build Release
 ```
 
 ## 🔄 Suivi des versions de Brave

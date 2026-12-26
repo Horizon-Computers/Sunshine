@@ -11,7 +11,7 @@ warn() { echo "  ! $1"; WARN=$((WARN+1)); }
 echo "== Sunshine doctor =="
 
 echo "Outils requis :"
-for tool in git python3 npm node curl; do
+for tool in git python3 pnpm node curl; do
   if command -v "${tool}" >/dev/null; then
     pass "${tool} ($(command -v "${tool}"))"
   else
@@ -20,9 +20,9 @@ for tool in git python3 npm node curl; do
 done
 
 if bash "$(dirname "${BASH_SOURCE[0]}")/check_toolchain.sh"; then
-  pass "versions Node.js et npm compatibles"
+  pass "versions Node.js et pnpm compatibles"
 else
-  fail "versions Node.js/npm incompatibles avec brave-core"
+  fail "versions Node.js/pnpm incompatibles avec brave-core"
 fi
 
 echo "Outils d'icônes (au moins un requis pour generate_icons.sh) :"
