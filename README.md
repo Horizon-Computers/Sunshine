@@ -35,7 +35,7 @@ Les versions épinglées vivent dans le fichier [`VERSION`](VERSION).
 ├── extensions/              # Extensions intégrées (Assistant IA, Focus, Nouvel onglet, Reader, Dev)
 ├── patches/                 # Patches appliqués sur brave-core après checkout
 ├── scripts/
-│   ├── init.sh              # Clone brave-browser/brave-core à la version épinglée
+│   ├── init.sh              # Clone brave-core à la version épinglée dans src/brave
 │   ├── apply_branding.py    # Applique le rebranding Sunshine sur brave-core
 │   ├── generate_icons.sh    # Génère PNG + ICO + ICNS depuis le SVG
 │   ├── package_linux.sh     # .deb + archive portable Linux
@@ -60,14 +60,14 @@ Les versions épinglées vivent dans le fichier [`VERSION`](VERSION).
 # 0. Vérifie que la machine est prête (disque, RAM, outils)
 ./scripts/doctor.sh
 
-# 1. Récupère brave-browser + brave-core + Chromium à la version épinglée
+# 1. Récupère brave-core + Chromium à la version épinglée
 ./scripts/init.sh
 
 # 2. Applique le branding Sunshine (nom, icônes, patches)
 python3 scripts/apply_branding.py build/brave-browser/src/brave
 
 # 3. Compile
-cd build/brave-browser
+cd build/brave-browser/src/brave
 npm run build Release
 ```
 

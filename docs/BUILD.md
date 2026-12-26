@@ -1,7 +1,7 @@
 # Compiler Sunshine
 
 Sunshine se construit exactement comme Brave : ce dépôt pilote un checkout de
-[`brave/brave-browser`](https://github.com/brave/brave-browser) à la version
+[`brave/brave-core`](https://github.com/brave/brave-core) à la version
 épinglée dans [`VERSION`](../VERSION), sur lequel on applique le branding
 Sunshine avant compilation.
 
@@ -21,7 +21,10 @@ Identiques à Brave, par plateforme :
 - **Windows** : Visual Studio 2022, SDK Windows — [guide Brave](https://github.com/brave/brave-browser/wiki/Windows-Development-Environment)
 - **macOS** : Xcode — [guide Brave](https://github.com/brave/brave-browser/wiki/macOS-Development-Environment)
 
-Dans tous les cas : Node.js ≥ 20, npm, Python 3, git.
+Dans tous les cas : Node.js ≥ 24.11.1 et < 25, npm ≥ 11.6.2, Python 3, git
+(versions déclarées par Brave Core v1.91.171). `scripts/init.sh` vérifie les
+outils avant tout téléchargement. Lors d'une mise à jour de la version Brave,
+vérifier les nouvelles contraintes `engines` de son `package.json`.
 Pour les icônes : `librsvg2-bin` (ou Inkscape / ImageMagick).
 
 ## Étapes
@@ -30,15 +33,15 @@ Pour les icônes : `librsvg2-bin` (ou Inkscape / ImageMagick).
 # 1. Générer les icônes PNG depuis le SVG
 ./scripts/generate_icons.sh
 
-# 2. Cloner brave-browser à la version épinglée et initialiser les sources
-#    (télécharge brave-core + Chromium : ~70 Go, long)
+# 2. Cloner brave-core à la version épinglée et initialiser les sources
+#    (télécharge Chromium : ~70 Go, long)
 ./scripts/init.sh
 
 # 3. Appliquer le branding Sunshine sur brave-core
 python3 scripts/apply_branding.py build/brave-browser/src/brave
 
 # 4. Compiler en Release
-cd build/brave-browser
+cd build/brave-browser/src/brave
 npm run build Release
 
 # 5. (Optionnel) créer les paquets d'installation
@@ -46,8 +49,14 @@ npm run create_dist Release
 ```
 
 Le binaire de développement se lance avec `npm start Release` depuis
-`build/brave-browser`. Les cibles `make` équivalentes : `make icons init brand
+`build/brave-browser/src/brave`. Les cibles `make` équivalentes : `make icons init brand
 build dist` (voir `make help`).
+
+Le nom du dossier parent `build/brave-browser` est conservé pour les scripts
+de packaging : Chromium est toujours dans `build/brave-browser/src` et ses
+binaires dans `build/brave-browser/src/out/Release`. Le dépôt `brave-browser`
+lui-même ne contient plus les scripts npm de compilation ; toutes les commandes
+npm s'exécutent depuis `src/brave`.
 
 ## Packaging
 
