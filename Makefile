@@ -20,10 +20,10 @@ brand: ## Applique le branding Sunshine sur brave-core
 	python3 scripts/apply_branding.py $(BRAVE_CORE)
 
 build: ## Compile le navigateur en Release
-	cd "$(BRAVE_CORE)" && npm run build Release
+	cd "$(BRAVE_CORE)" && pnpm run build Release
 
 dist: ## Crée les paquets d'installation (upstream create_dist)
-	cd "$(BRAVE_CORE)" && npm run create_dist Release
+	cd "$(BRAVE_CORE)" && pnpm run create_dist Release
 
 package: ## Construit le .deb et l'archive portable Linux depuis out/Release
 	./scripts/package_linux.sh

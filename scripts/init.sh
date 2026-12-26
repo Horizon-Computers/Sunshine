@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Récupère brave-core à la version épinglée dans VERSION, installe les
-# dépendances npm et lance `npm run init` depuis src/brave. Cette commande
-# télécharge les sources Chromium (~70 Go, prévoir du temps et du disque).
+# Récupère brave-core à la version épinglée dans VERSION et exécute
+# `pnpm run init` depuis src/brave (installation des dépendances verrouillées
+# et téléchargement des sources Chromium, ~70 Go).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,19 +33,22 @@ fi
 
 cd "${BRAVE_CORE}"
 # Évite un téléchargement long si le checkout ne fournit pas les scripts attendus.
-node -e '
+node --input-type=commonjs -e '
   const pkg = require("./package.json");
   if (pkg.name !== "brave-core" || pkg.version !== process.argv[1] ||
+      pkg.config?.projects?.chrome?.tag !== process.argv[2] ||
+      pkg.devEngines?.runtime?.name !== "node" ||
+      pkg.devEngines?.runtime?.version !== ">=26.13.1 <27.0.0" ||
+      pkg.devEngines?.packageManager?.name !== "pnpm" ||
+      pkg.devEngines?.packageManager?.version !== ">=11.28.11" ||
       !["init", "build", "create_dist", "start"].every(s => typeof pkg.scripts?.[s] === "string")) {
     console.error("Erreur : package.json brave-core incompatible avec la version épinglée.");
     process.exit(1);
   }
-' "${BRAVE_VERSION}"
-echo "==> npm install…"
-npm install
+' "${BRAVE_VERSION}" "${CHROMIUM_VERSION}"
 
-echo "==> npm run init (téléchargement de Chromium, long)…"
-npm run init
+echo "==> pnpm run init (installation verrouillée et téléchargement de Chromium, long)…"
+pnpm run init
 
 echo "==> Sources prêtes dans ${BUILD_DIR}/brave-browser/src"
 echo "==> Étape suivante : python3 scripts/apply_branding.py build/brave-browser/src/brave"

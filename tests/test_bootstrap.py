@@ -27,31 +27,46 @@ class BootstrapTests(unittest.TestCase):
         self.version = next(line.split("=", 1)[1]
                             for line in (self.root / "VERSION").read_text().splitlines()
                             if line.startswith("BRAVE_VERSION="))
+        self.chromium = next(line.split("=", 1)[1]
+                             for line in (self.root / "VERSION").read_text().splitlines()
+                             if line.startswith("CHROMIUM_VERSION="))
+        self.manifest = {
+            "name": "brave-core", "version": self.version, "type": "module",
+            "scripts": {
+                "init": "pnpm install --frozen-lockfile --yes && node ./build/commands/scripts/sync.ts --init",
+                "build": "node ./build/commands/scripts/build.ts",
+                "create_dist": "node ./build/commands/scripts/build.ts --target=create_dist",
+                "start": "node ./build/commands/scripts/commands.js start",
+            },
+            "config": {"projects": {"chrome": {"tag": self.chromium}}},
+            "devEngines": {
+                "runtime": {"name": "node", "version": ">=26.13.1 <27.0.0"},
+                "packageManager": {"name": "pnpm", "version": ">=11.28.11"},
+            },
+        }
         self.env = {
             **os.environ,
             "REAL_NODE": shutil.which("node"),
             "PATH": str(self.bin) + os.pathsep + os.environ["PATH"],
             "CALL_LOG": str(self.log),
-            "NODE_VERSION": "v24.11.1",
-            "NPM_VERSION": "11.6.2",
-            "BRAVE_VERSION": self.version,
+            "NODE_VERSION": "v26.13.1",
+            "PNPM_VERSION": "11.28.11",
+            "BRAVE_MANIFEST": json.dumps(self.manifest),
         }
         self.stub("node", """#!/bin/sh
 if [ "$1" = "--version" ]; then echo "$NODE_VERSION"; exit 0; fi
 exec "$REAL_NODE" "$@"
 """)
-        self.stub("npm", """#!/bin/sh
-if [ "$1" = "--version" ]; then echo "$NPM_VERSION"; exit 0; fi
-printf 'npm %s: %s\\n' "$PWD" "$*" >> "$CALL_LOG"
+        self.stub("pnpm", """#!/bin/sh
+if [ "$1" = "--version" ]; then echo "$PNPM_VERSION"; exit 0; fi
+printf 'pnpm %s: %s\\n' "$PWD" "$*" >> "$CALL_LOG"
 """)
         self.stub("git", """#!/bin/bash
 printf 'git %s\\n' "$*" >> "$CALL_LOG"
 if [[ "$1" == clone ]]; then
     dest="${@: -1}"
     mkdir -p "$dest/.git"
-    cat > "$dest/package.json" <<EOF
-{"name":"brave-core","version":"$BRAVE_VERSION","scripts":{"init":"init","build":"build","create_dist":"dist","start":"start"}}
-EOF
+    printf '%s\\n' "$BRAVE_MANIFEST" > "$dest/package.json"
 fi
 """)
 
@@ -75,31 +90,29 @@ fi
         calls = self.log.read_text().splitlines()
         self.assertEqual(calls, [
             f"git clone --branch v{self.version} --depth 1 https://github.com/brave/brave-core.git {self.core}",
-            f"npm {self.core}: install",
-            f"npm {self.core}: run init",
+            f"pnpm {self.core}: run init",
         ])
         self.assert_ok(self.call("bash", "scripts/init.sh"))
         calls = self.log.read_text().splitlines()
-        self.assertEqual(calls[3:], [
+        self.assertEqual(calls[2:], [
             f"git -C {self.core} fetch --depth 1 origin tag v{self.version}",
             f"git -C {self.core} checkout --detach refs/tags/v{self.version}",
-            f"npm {self.core}: install",
-            f"npm {self.core}: run init",
+            f"pnpm {self.core}: run init",
         ])
 
     def test_make_build_and_dist_run_inside_core(self):
         self.core.mkdir(parents=True)
         self.assert_ok(self.call("make", "build", "dist"))
         self.assertEqual(self.log.read_text().splitlines(), [
-            f"npm {self.core}: run build Release",
-            f"npm {self.core}: run create_dist Release",
+            f"pnpm {self.core}: run build Release",
+            f"pnpm {self.core}: run create_dist Release",
         ])
 
     def test_old_toolchain_fails_before_download(self):
-        for node, npm in (("v24.11.0", "11.6.2"), ("v25.0.0", "11.6.2"),
-                          ("v24.11.1", "11.6.1")):
-            with self.subTest(node=node, npm=npm):
-                self.env.update(NODE_VERSION=node, NPM_VERSION=npm)
+        for node, pnpm in (("v26.13.0", "11.28.11"), ("v27.0.0", "11.28.11"),
+                            ("v26.13.1", "11.28.10")):
+            with self.subTest(node=node, pnpm=pnpm):
+                self.env.update(NODE_VERSION=node, PNPM_VERSION=pnpm)
                 result = self.call("bash", "scripts/init.sh")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(self.log.exists(), result.stdout)
@@ -112,7 +125,23 @@ fi
         result = self.call("bash", "scripts/init.sh")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("package.json brave-core incompatible", result.stderr)
-        self.assertNotIn("npm ", self.log.read_text())
+        self.assertNotIn("pnpm ", self.log.read_text())
+
+    def test_manifest_with_wrong_chromium_fails_before_download(self):
+        self.manifest["config"]["projects"]["chrome"]["tag"] = "149.0.7827.103"
+        self.env["BRAVE_MANIFEST"] = json.dumps(self.manifest)
+        result = self.call("bash", "scripts/init.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("package.json brave-core incompatible", result.stderr)
+        self.assertNotIn("pnpm ", self.log.read_text())
+
+    def test_manifest_with_changed_toolchain_fails_before_download(self):
+        self.manifest["devEngines"]["packageManager"]["version"] = ">=12.0.0"
+        self.env["BRAVE_MANIFEST"] = json.dumps(self.manifest)
+        result = self.call("bash", "scripts/init.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("package.json brave-core incompatible", result.stderr)
+        self.assertNotIn("pnpm ", self.log.read_text())
 
     def test_non_checkout_directory_is_not_deleted(self):
         self.core.mkdir(parents=True)

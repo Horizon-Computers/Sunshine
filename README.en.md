@@ -18,6 +18,8 @@ the [`VERSION`](VERSION) file.
 
 ## Quick start
 
+Requires Node.js >=26.13.1 and <27 and pnpm >=11.28.11 (as declared by Brave Core v1.101.68).
+
 > ⚠️ Building a Chromium-based browser requires a beefy machine: 16+ GB RAM
 > (32 recommended), ~100 GB of free disk, and several hours of compilation.
 > See [docs/BUILD.md](docs/BUILD.md).
