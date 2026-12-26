@@ -88,13 +88,28 @@ jobs:
 
       - name: Test du dépôt APT (génération + résolution apt)
         run: |
+          # Sans clé : échec explicite, aucun index non authentifié créé.
+          if env -u SUNSHINE_GPG_KEY ./scripts/make_apt_repo.sh; then
+            echo "Un dépôt sans signature a été généré" >&2
+            exit 1
+          fi
+          test ! -e apt/dists/stable/Release
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"; sudo rm -f /etc/apt/keyrings/sunshine-test.asc /etc/apt/sources.list.d/sunshine-test.list' EXIT
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key \
+            'Sunshine CI <ci@example.invalid>' ed25519 sign 1d
+          export SUNSHINE_GPG_KEY="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          export SUNSHINE_GPG_PASSPHRASE=''
           ./scripts/make_apt_repo.sh
-          echo "deb [trusted=yes] file:$(pwd)/apt stable main" \
+          gpg --verify apt/dists/stable/InRelease
+          gpg --verify apt/dists/stable/Release.gpg apt/dists/stable/Release
+          sudo install -D -m 0644 apt/sunshine-archive-keyring.asc /etc/apt/keyrings/sunshine-test.asc
+          echo "deb [signed-by=/etc/apt/keyrings/sunshine-test.asc] file:$(pwd)/apt stable main" \
             | sudo tee /etc/apt/sources.list.d/sunshine-test.list
           sudo apt-get update -o Dir::Etc::SourceList=/etc/apt/sources.list.d/sunshine-test.list \
                               -o Dir::Etc::SourceParts=/dev/null
           apt-cache policy sunshine-browser | grep -q "Candidate: $(grep SUNSHINE_VERSION VERSION | cut -d= -f2)"
-          sudo rm /etc/apt/sources.list.d/sunshine-test.list
 
       - name: Test du packaging Windows (build factice)
         run: |
