@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Sunshine Reader isolated Rust WASM QA</title><body>RUNNING<script type="module">
+import { wordCount } from '../../../extensions/sunshine-reader/lib.js';
+import { createWordCounter } from './reader-rust-qa.js';
+try {
+ const bytes=await(await fetch('./reader.wasm')).arrayBuffer();
+ const {instance,module}=await WebAssembly.instantiate(bytes,{});
+ if(WebAssembly.Module.imports(module).length!==0)throw Error('imports');
+ const rust=createWordCounter(instance);
+ let n=0;
+ for(let c=0;c<65536;c++){const s='a'+String.fromCharCode(c)+'b';if(rust(s)!==wordCount(s))throw Error('mismatch '+c);n++;}
+ for(const s of ['un deux trois','accentué\u202fbonjour','a\u0085b','\ud800\0\uFEFFb','a '.repeat(524288)]){if(rust(s)!==wordCount(s))throw Error('mismatch extra');n++;}
+ const ex=instance.exports;const p=ex.reader_reserve(4);const v=new Uint16Array(ex.memory.buffer,p,4);v.set([97,32,98,99]);if(ex.reader_count(4)!==2||[...v].some(Boolean))throw Error('buffer cleanup');
+ document.body.textContent='PASS '+n+' differential cases and cleared buffer; no WASM imports';
+} catch(e){document.body.textContent='FAIL '+e;}
+</script>

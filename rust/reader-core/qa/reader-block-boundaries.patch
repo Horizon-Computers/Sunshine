@@ -1,0 +1,32 @@
+--- a/extensions/sunshine-reader/reader.js
++++ b/extensions/sunshine-reader/reader.js
+@@ -63,8 +63,6 @@
+   }
+ 
+   const content = sanitize(best);
+-  const words = lib.wordCount(content.innerText || "");
+-  const minutes = lib.readingTime(words);
+   const title = lib.cleanTitle(document.title, location.hostname);
+ 
+   // --- Vue lecture ---
+@@ -108,9 +106,6 @@
+   h1.textContent = title;
+   const meta = document.createElement("div");
+   meta.className = "meta";
+-  meta.textContent =
+-    `${location.hostname.replace(/^www\./, "")} · ` +
+-    t("minRead", [String(minutes)]);
+   page.append(h1, meta, content);
+ 
+   let size = 19;
+@@ -150,5 +145,10 @@
+   veil.append(bar, page);
+   shadow.append(style, veil);
+   document.documentElement.appendChild(host);
++  // Read rendered text so adjacent block elements retain their word boundaries.
++  const minutes = lib.readingTime(lib.wordCount(content.innerText || ""));
++  meta.textContent =
++    `${location.hostname.replace(/^www\./, "")} · ` +
++    t("minRead", [String(minutes)]);
+   document.documentElement.style.overflow = "hidden";
+ })();
