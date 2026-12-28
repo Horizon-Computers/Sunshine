@@ -74,18 +74,22 @@ pnpm s'exécutent depuis `src/brave`.
   `sunshine.icns` ; `apply_branding.py` les installe dans brave-core avant le
   build, ils sont donc intégrés aux exécutables.
 
-## Publier une release
+## Préparer puis publier une release
 
-1. Mettre à jour l'amont si besoin : `./scripts/update_upstream.sh`
-2. Bumper `SUNSHINE_VERSION` dans `VERSION`
-3. Commit + tag + push :
-   ```bash
-   git commit -am "Sunshine 1.1.0 (Brave 1.92.x)"
-   git tag v1.1.0 && git push origin main v1.1.0
-   ```
-4. Le workflow `release.yml` crée la release GitHub ; attacher ensuite les
-   binaires produits à l'étape « create_dist » (manuellement ou via un runner
-   self-hosted — les runners GitHub hébergés ne peuvent pas compiler Chromium).
+1. Vérifier la mise à jour amont (`./scripts/update_upstream.sh`) et la
+   version Sunshine dans `VERSION`, au travers d'une revue.
+2. Compiler les binaires sur les machines cibles, puis effectuer les tests
+   natifs, signatures, vérifications des sommes SHA-256 et licences.
+3. Après la validation du code, un mainteneur crée explicitement un tag
+   correspondant à `SUNSHINE_VERSION`, sur le commit main contrôlé.
+   Un push de tag ne déclenche plus de publication automatique.
+4. Si nécessaire, lancer manuellement **Release** depuis main avec ce tag
+   existant et la case de préparation du brouillon cochée. Le workflow
+   refuse un tag incohérent ou déjà associé à une release et crée seulement
+   un nouveau brouillon non publié contenant les extensions et icônes.
+5. Les binaires réels, leurs signatures et sommes finales sont attachés et
+   vérifiés séparément avant toute publication explicite par un mainteneur.
+   Ne pas publier un brouillon non validé, ni lancer Pages/APT sans accord.
 
 ## Limites connues du rebranding v1
 

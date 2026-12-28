@@ -1,31 +1,47 @@
-# Publication d'une release Sunshine au push d'un tag v*.
-#
-# NOTE IMPORTANTE : la compilation complète d'un navigateur Chromium ne tient
-# pas sur les runners GitHub hébergés (limite de 6 h, ~14 Go de disque).
-# Ce workflow crée la release et y attache les binaires produits sur une
-# machine de build (self-hosted runner ou build local uploadé ensuite).
-# Voir docs/BUILD.md pour produire les binaires.
+# Préparation manuelle d'un brouillon : jamais de publication automatique.
+# Les binaires natifs sont compilés, signés et validés indépendamment.
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de la release (ex. v1.0.0) — créé s'il n'existe pas"
+        description: "Tag existant de la version (ex. v1.4.0)"
         required: true
+      prepare_draft:
+        description: "Préparer un brouillon non publié (sans navigateur natif)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-draft
+  cancel-in-progress: false
+
 jobs:
   release:
+    if: github.ref == 'refs/heads/main' && inputs.prepare_draft
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
-      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      RELEASE_TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Vérifier le tag existant et la version du checkout
+        run: |
+          set -euo pipefail
+          [[ "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          expected="$(sed -n 's/^SUNSHINE_VERSION=/v/p' VERSION)"
+          [[ "${RELEASE_TAG}" == "${expected}" ]]
+          [[ "$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" == "$(git rev-parse HEAD)" ]]
+          grep -qE '^BRAVE_VERSION=[0-9]+\.[0-9]+\.[0-9]+$' VERSION
+          grep -qE '^CHROMIUM_VERSION=[0-9]+(\.[0-9]+)+$' VERSION
 
       - name: Générer les icônes
         run: |
@@ -37,35 +53,39 @@ jobs:
         run: |
           python3 scripts/customize.py
           ./scripts/package_extensions.sh
+          (cd dist && sha256sum --check SHA256SUMS.extensions.txt)
+          sha256sum sunshine-icons.zip > SHA256SUMS.icons.txt
 
-      - name: Préparer les notes de release
-        id: notes
+      - name: Préparer les notes du brouillon
         run: |
-          source <(grep -E '^[A-Z_]+=' VERSION)
           {
-            echo "## Sunshine ${RELEASE_TAG}"
+            echo "## Sunshine ${RELEASE_TAG} — brouillon NON VALIDÉ"
             echo
-            echo "- Basé sur **Brave v${BRAVE_VERSION}** (Chromium ${CHROMIUM_VERSION})"
-            echo "- Instructions de build : voir \`docs/BUILD.md\`"
+            echo "Ce brouillon contient uniquement des icônes et extensions."
+            echo "Aucun navigateur natif compilé, signé ou testé n'est fourni par ce workflow."
             echo
-            echo "**Extensions intégrées** (zips utilisables dans tout navigateur"
-            echo "Chromium via le mode développeur, jointes à cette release) :"
+            echo "Versions épinglées :"
+            grep -E '^(SUNSHINE|BRAVE|CHROMIUM)_VERSION=' VERSION
+            echo "Source : $(git rev-parse HEAD)"
             echo
-            for zip in dist/*.zip; do
-              [ -e "$zip" ] && echo "- \`$(basename "$zip")\`"
-            done
-            echo
-            echo "Les binaires (Windows/macOS/Linux) sont attachés à cette release"
-            echo "lorsqu'ils ont été produits sur la machine de build."
+            echo "Avant toute publication humaine : valider les builds natifs, signatures,"
+            echo "sommes de contrôle finales, installation/désinstallation et éventuel dépôt APT signé."
+            echo "Voir docs/BUILD.md et docs/DISTRIBUTION.md."
           } > release-notes.md
 
-      - name: Créer la release GitHub
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          body_path: release-notes.md
-          files: |
-            sunshine-icons.zip
-            dist/*.zip
-            dist/SHA256SUMS.extensions.txt
-          draft: false
+      - name: Créer uniquement un nouveau brouillon non publié
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Refuser une release existante, publiée ou non. Ne jamais la modifier.
+          existing_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate --slurp)"
+          existing="$(python3 -c 'import json,sys; print("\n".join(item["tag_name"] for page in json.load(sys.stdin) for item in page))' <<< "${existing_json}")"
+          if grep -Fxq -- "${RELEASE_TAG}" <<< "${existing}"; then
+            echo "Une release existe déjà : aucune modification." >&2
+            exit 1
+          fi
+          gh release create "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --draft --verify-tag --latest=false --title "Sunshine ${RELEASE_TAG} (brouillon non validé)" \
+            --notes-file release-notes.md sunshine-icons.zip SHA256SUMS.icons.txt \
+            dist/*.zip dist/SHA256SUMS.extensions.txt

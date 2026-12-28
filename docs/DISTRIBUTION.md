@@ -38,7 +38,7 @@ sudo apt update && sudo apt install sunshine-browser
 Les utilisateurs d'une ancienne configuration doivent la remplacer par cette
 entrée `signed-by`, sans conserver une exception de confiance non signée.
 
-**Publication automatique** : le workflow Pages
+**Après publication explicitement validée** : le workflow Pages
 (`.github/workflows/pages.yml`) reconstruit le site à chaque release
 publiée ; s'il trouve des `.deb` attachés à la dernière release, il génère le
 dépôt APT signé et le publie sous `…/Sunshine/apt` si la signature est
@@ -85,6 +85,10 @@ inchangés) et la signature ad hoc déclenche Gatekeeper chez les
 utilisateurs — pour distribuer publiquement, signer avec un certificat
 **Developer ID** puis notariser (`xcrun notarytool`). Ce script n'est pas
 couvert par la CI (macOS requis) : seul `bash -n`/shellcheck le vérifient.
+
+## Étape finale : publication explicite
+
+Le workflow Release est manuel et crée exclusivement un nouveau brouillon non publié, avec un tag déjà existant, exact et lié au commit main. Il ne contient pas les binaires natifs ; une revue humaine doit valider et joindre les paquets réels, signatures et sommes finales avant de publier. La publication volontaire peut déclencher Pages : ne pas publier avant validation de l'hébergement et, pour APT, de la signature et de l'empreinte publique. Aucun tag n'est créé automatiquement par le workflow.
 
 ## Récapitulatif des sommes de contrôle
 
