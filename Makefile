@@ -49,3 +49,17 @@ check: ## Vérifie la syntaxe des scripts et le fichier VERSION
 
 clean: ## Supprime les icônes générées (pas le checkout build/)
 	rm -rf assets/logo/png
+
+.PHONY: linux-build-plan linux-prepare-candidate linux-build-candidate linux-package-candidate
+
+linux-build-plan: ## Contrôle local Linux en lecture seule, sans téléchargement
+	python3 scripts/linux_candidate.py plan
+
+linux-prepare-candidate: ## Initialise uniquement les sources Linux, pas de compilation
+	python3 scripts/linux_candidate.py prepare
+
+linux-build-candidate: ## Build Linux explicite, réutilise le checkout vérifié
+	python3 scripts/linux_candidate.py build
+
+linux-package-candidate: ## Paquet local après contrôle des ressources natives
+	python3 scripts/linux_candidate.py package
